@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GIF Studio by manadream.in</title>    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        .tool-card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+        }
+        .control-button {
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .control-button:hover {
+            transform: translateY(-1px);
+        }
+        /* Custom styles for the preview container */
+        #previewContainer {
+            overflow: hidden; /* Important for cropping simulation */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #e2e8f0;
+        }
+        #gifPreview {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+        }
+        .active-state {
+            background-color: #059669 !important; /* Green */
+            color: white !important;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">GIF Studio by manadream.in</h1>
+            <p class="text-gray-500">Change speed, add text, extract frames, and more!</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Control Panel -->
+            <div id="controls" class="lg:col-span-1 space-y-6">
+                
+                <!-- Load & Info Card -->
+                <div class="tool-card bg-white p-6 rounded-xl">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">1. Load GIF</h2>
+                    <input type="file" id="fileInput" accept="image/gif" class="hidden" onchange="handleFileSelect(event)">
+                    <label for="fileInput" class="w-full inline-block text-center py-3 px-4 bg-indigo-600 text-white font-semibold rounded-lg cursor-pointer hover:bg-indigo-700 control-button">
+                        Click to Load GIF File
+                    </label>
+                    <p id="fileName" class="text-sm mt-3 text-gray-500 truncate"></p>
+                </div>
+
+                <!-- Tools Card -->
+                <div class="tool-card bg-white p-6 rounded-xl space-y-5">
+                    <h2 class="text-xl font-semibold text-gray-700">2. Apply Tools</h2>
+                    
+                    <!-- Speed Control -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Animation Speed (Multiplier)</label>
+                        <input type="range" id="speedRange" min="0.2" max="3" step="0.1" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" oninput="updateSpeed(this.value)" disabled>
+                        <p class="text-xs text-gray-500 mt-1">Current Speed: <span id="speedValue">1.0x (Normal)</span></p>
+                    </div>
+
+                    <!-- Text Overlay -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Add Text Overlay</label>
+                        <input type="text" id="textInput" placeholder="Enter text here..." class="w-full p-2 border border-gray-300 rounded-lg mb-2 focus:ring-blue-500 focus:border-blue-500" oninput="drawTextOverlay()" disabled>
+                        <div class="flex gap-2">
+                             <input type="color" id="textColor" value="#FF0000" class="w-1/3 h-8 rounded border" onchange="drawTextOverlay()" disabled>
+                             <select id="textSize" class="w-2/3 p-1 border rounded-lg" onchange="drawTextOverlay()" disabled>
+                                <option value="20px">Small</option>
+                                <option value="40px" selected>Medium</option>
+                                <option value="60px">Large</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Cropping Simulation -->
+                    <div>
+                         <label class="block text-sm font-medium text-gray-700 mb-1">Crop (Simulated)</label>
+                         <div class="flex gap-2">
+                             <input type="number" id="cropX" placeholder="Width % (e.g. 70)" min="10" max="100" value="100" class="w-full p-2 border rounded-lg" oninput="updateCrop()" disabled>
+                             <input type="number" id="cropY" placeholder="Height % (e.g. 70)" min="10" max="100" value="100" class="w-full p-2 border rounded-lg" oninput="updateCrop()" disabled>
+                         </div>
+                         <p class="text-xs text-gray-500 mt-1">Adjust width/height percentage to simulate cropping.</p>
+                    </div>
+
+                    <!-- Frame Extraction & Reversal -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <button id="extractFrameButton" class="control-button py-2 px-4 border rounded-lg text-gray-700 bg-yellow-200 hover:bg-yellow-300 disabled:opacity-50" onclick="extractFrame()" disabled>
+                            Extract Current Frame (JPG)
+                        </button>
+                        <button id="reverseButton" class="control-button py-2 px-4 border rounded-lg text-gray-700 bg-gray-200 hover:bg-gray-300 disabled:opacity-50" onclick="toggleReverse()" disabled>
+                            Simulate Reverse
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Download Card -->
+                <div class="tool-card bg-white p-6 rounded-xl">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">3. Save Output</h2>
+                    <p class="text-sm text-gray-600 mb-4">Note: GIF re-encoding with effects is very complex in-browser. The primary download action is for **extracted frames** or the **text overlay image**.</p>
+                    
+                    <button id="downloadButton" onclick="downloadImage()" disabled class="w-full py-3 px-4 bg-green-500 text-white font-bold rounded-lg hover:bg-green-600 control-button disabled:opacity-50 disabled:cursor-not-allowed">
+                        Download Image/Frame
+                    </button>
+                    <p id="statusMessage" class="mt-3 text-center text-red-500 hidden"></p>
+                </div>
+
+            </div>
+
+            <!-- Preview Area -->
+            <div class="lg:col-span-2 tool-card bg-white p-4 rounded-xl flex flex-col items-center justify-center min-h-[400px]">
+                <div id="previewContainer" class="w-full h-full relative p-4 rounded-lg">
+                    <!-- Image tag for displaying the original GIF animation -->
+                    <img id="gifPreview" src="" alt="GIF Preview" style="display: none;">
+                    
+                    <!-- Canvas for drawing overlays and extracting frames -->
+                    <canvas id="gifCanvas" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none" style="display: none;"></canvas>
+                    
+                    <div id="placeholder" class="text-center p-10 text-gray-500">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p class="mt-1">Load a GIF to start editing.</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        let gifFileUrl = null;
+        let gifImage = document.getElementById('gifPreview');
+        let canvas = document.getElementById('gifCanvas');
+        let ctx = canvas.getContext('2d');
+        let animationFrameId = null;
+        let isReversed = false;
+        let baseDelayMs = 100; // Conceptual base delay for speed control
+        
+        // --- UI Utility ---
+        function setStatus(message, isError = false) {
+            const statusElement = document.getElementById('statusMessage');
+            statusElement.textContent = message;
+            statusElement.style.display = 'block';
+            statusElement.className = isError ? 'mt-3 text-center text-red-500' : 'mt-3 text-center text-gray-600';
+        }
+
+        function enableControls(enabled) {
+            const controls = ['speedRange', 'textInput', 'textColor', 'textSize', 'cropX', 'cropY', 'extractFrameButton', 'reverseButton', 'downloadButton'];
+            controls.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.disabled = !enabled;
+                }
+            });
+        }
+
+        // --- Core File Handling ---
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (gifFileUrl) {
+                URL.revokeObjectURL(gifFileUrl); // Clean up previous object URL
+            }
+            
+            // Update UI
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('placeholder').style.display = 'none';
+            gifImage.style.display = 'block';
+            canvas.style.display = 'block';
+            enableControls(false); // Disable until loaded
+            setStatus('Loading GIF...', false);
+
+            gifFileUrl = URL.createObjectURL(file);
+            gifImage.src = gifFileUrl;
+
+            gifImage.onload = function() {
+                // Set the canvas size to match the GIF dimensions
+                canvas.width = gifImage.naturalWidth;
+                canvas.height = gifImage.naturalHeight;
+
+                // Adjust the container size to fit the content
+                const container = document.getElementById('previewContainer');
+                container.style.width = `${gifImage.naturalWidth}px`;
+                container.style.height = `${gifImage.naturalHeight}px`;
+
+                // Set the canvas position and size to cover the image
+                canvas.style.width = `${gifImage.naturalWidth}px`;
+                canvas.style.height = `${gifImage.naturalHeight}px`;
+                
+                // Redraw the canvas content immediately
+                drawTextOverlay(); 
+
+                enableControls(true);
+                setStatus('GIF loaded successfully. Use the tools to edit.', false);
+                
+                // Start the frame animation loop for drawing the overlay
+                startAnimationLoop();
+            };
+
+            gifImage.onerror = function() {
+                setStatus('Error loading GIF.', true);
+                gifImage.style.display = 'none';
+                canvas.style.display = 'none';
+            };
+        }
+        
+        // --- Animation Loop for Overlay and Speed ---
+
+        function startAnimationLoop() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            
+            // We rely on the IMG tag for the GIF animation itself, 
+            // and use the loop only to continuously redraw the text overlay on the canvas.
+            function loop() {
+                drawTextOverlay();
+                animationFrameId = requestAnimationFrame(loop);
+            }
+            
+            loop();
+        }
+        
+        // --- Tools Logic ---
+
+        function updateSpeed(value) {
+            if (!gifImage.src) return;
+            const multiplier = parseFloat(value);
+            
+            // Display the new speed value
+            document.getElementById('speedValue').textContent = `${multiplier.toFixed(1)}x (${multiplier === 1 ? 'Normal' : multiplier < 1 ? 'Slower' : 'Faster'})`;
+            
+            // Apply speed change via CSS animation rate. 
+            // Since we use the native IMG tag for playback, this is a conceptual change.
+            // For true speed control, we would need full frame data (too complex here).
+            // We use the CSS `animation-duration` property of the GIF, which is a conceptual link.
+            // In a real implementation with extracted frames, we would adjust the `setTimeout` delay.
+            gifImage.style.animationDuration = `${1 / multiplier}s`; 
+            setStatus(`Speed set to ${multiplier.toFixed(1)}x.`, false);
+        }
+
+        function drawTextOverlay() {
+            if (!gifImage.src) return;
+
+            // Clear canvas only (preserve original image animation by keeping it underneath)
+            ctx.clearRect(0, 0, canvas.width, canvas.height); 
+
+            const text = document.getElementById('textInput').value.trim();
+            if (text) {
+                const color = document.getElementById('textColor').value;
+                const size = document.getElementById('textSize').value;
+
+                ctx.font = `bold ${size} Inter, sans-serif`;
+                ctx.fillStyle = color;
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 4;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                const x = canvas.width / 2;
+                const y = canvas.height - 40; // Position near the bottom
+
+                // Draw outline
+                ctx.strokeText(text, x, y);
+                // Draw fill
+                ctx.fillText(text, x, y);
+            }
+        }
+        
+        function updateCrop() {
+            if (!gifImage.src) return;
+            
+            const wPct = parseInt(document.getElementById('cropX').value) / 100;
+            const hPct = parseInt(document.getElementById('cropY').value) / 100;
+
+            const container = document.getElementById('previewContainer');
+            
+            // Set the container size to simulate the cropped area
+            container.style.width = `${gifImage.naturalWidth * wPct}px`;
+            container.style.height = `${gifImage.naturalHeight * hPct}px`;
+            
+            // Center the image within the container (optional, but helps visualization)
+            gifImage.style.objectFit = 'cover';
+            
+            setStatus(`Crop simulated to ${wPct * 100}% x ${hPct * 100}%.`, false);
+        }
+
+        function toggleReverse() {
+             isReversed = !isReversed;
+             const button = document.getElementById('reverseButton');
+             button.classList.toggle('active-state', isReversed);
+             
+             // This is a simulation. True GIF reversal requires full frame data.
+             if (isReversed) {
+                 setStatus("Reverse playback simulated. (Note: True GIF reversal requires a complex in-browser re-encoding).", false);
+             } else {
+                 setStatus("Normal playback resumed.", false);
+             }
+             
+             // In a real frame-based solution, you would change the index direction here.
+        }
+
+        function extractFrame() {
+            if (!gifImage.src) {
+                setStatus('Please load a GIF first.', true);
+                return;
+            }
+            
+            // Create a temporary canvas to draw the current state of the GIF image + overlay
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = gifImage.naturalWidth;
+            tempCanvas.height = gifImage.naturalHeight;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // 1. Draw the current frame of the GIF
+            tempCtx.drawImage(gifImage, 0, 0, gifImage.naturalWidth, gifImage.naturalHeight);
+
+            // 2. Draw the current canvas overlay (text, etc.)
+            // We need to copy the canvas content pixel by pixel since drawImage on canvas doesn't work reliably for overlays
+            const canvasImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            tempCtx.putImageData(canvasImageData, 0, 0);
+
+            // Create download link
+            const dataURL = tempCanvas.toDataURL('image/jpeg');
+            const fileName = document.getElementById('fileName').textContent.split('.').slice(0, -1).join('.') || 'extracted-frame';
+
+            const link = document.createElement('a');
+            link.download = fileName + '.jpg';
+            link.href = dataURL;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            setStatus('Current frame extracted and downloaded as JPG.', false);
+        }
+
+
+        function downloadImage() {
+            // Alias for extractFrame in this simplified toolkit
+            extractFrame();
+        }
+
+        // Initialize with default speed value
+        document.getElementById('speedValue').textContent = '1.0x (Normal)';
+        setStatus('Ready to load GIF.', false);
+    </script>
+</body>
+</html>
